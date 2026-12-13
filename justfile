@@ -96,24 +96,33 @@ update-homelab:
     #!/bin/sh
 
     branch_name="chore/update-homelab-nixpkgs-revision-$(date +%s)"
-    git checkout -b "$branch_name" || exit 1
+    git checkout -b "$branch_name" || exit $?
     trap '[ $? -ne 0 ] && git checkout main && git branch -D $branch_name' EXIT
 
     update_revision() {
         dep_name="$1"
 
-        prev=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit 1
-        nix flake update "$dep_name" || exit 1
-        final=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit 1
+        prev=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit $?
+        nix flake update "$dep_name" || exit $?
+        final=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit $?
 
-        git add flake.lock || exit 1
-        git commit -m "chore: updated ${dep_name} revision (${prev} -> ${final})" || exit 1
+        # return if no changes
+        [ -z "$(git status --porcelain)" ] && return
+
+        git add flake.lock || exit $?
+        git commit -m "chore: updated ${dep_name} revision (${prev} -> ${final})" || exit $?
     }
 
     update_revision nixpkgs
     update_revision colmena
     update_revision terranix
     update_revision agenix
+
+    if git diff --quiet main; then
+        printf 'No updates available, removing the %s branch' "$branch_name" || exit $?
+        git checkout main || exit $?
+        git branch -D "$branch_name" || exit $?
+    fi
 
 
 # update nixpkgs-unstable and home-manager locks
