@@ -30,12 +30,6 @@ in
 
     users.groups.nextcloud.gid = config.homelab.settings.users.nextcloud.gid;
 
-    age.secrets.nextcloud = {
-      file = secretsDir + /nextcloud.age;
-      owner = "nextcloud";
-      mode = "0400";
-    };
-
     services.nextcloud = {
       enable = true;
       package = pkgs.nextcloud33;
@@ -44,7 +38,6 @@ in
       datadir = "/mnt/nextcloud_data";
       maxUploadSize = maxUploadSize;
 
-      config.adminpassFile = config.age.secrets.nextcloud.path;
       config.dbtype = "pgsql";
       database.createLocally = true;
     };
