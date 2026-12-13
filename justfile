@@ -99,14 +99,22 @@ update-homelab:
     git checkout -b "$branch_name" || exit 1
     trap '[ $? -ne 0 ] && git checkout main && git branch -D $branch_name' EXIT
 
-    prev=$(jq '.nodes.nixpkgs.locked.rev[:7]' flake.lock) || exit 1
+    update_revision() {
+        dep_name="$1"
 
-    nix flake update "$nixpkgs_type" || exit 1
+        prev=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit 1
+        nix flake update "$dep_name" || exit 1
+        final=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit 1
 
-    final=$(jq '.nodes.nixpkgs.locked.rev[:7]' flake.lock) || exit 1
+        git add flake.lock || exit 1
+        git commit -m "chore: updated ${dep_name} revision (${prev} -> ${final})" || exit 1
+    }
 
-    git add flake.lock || exit 1
-    git commit -m "chore: updated nixpkgs revision ($prev -> $final)" || exit 1
+    update_revision nixpkgs
+    update_revision colmena
+    update_revision terranix
+    update_revision agenix
+
 
 # update nixpkgs-unstable and home-manager locks
 update-pc:
@@ -125,9 +133,9 @@ update-pc:
     git commit -m "chore: updated nixpkgs-unstable revision ($prev -> $final)" || exit 1
 
     # home-manager
-    prev=$(jq '.nodes["home-manager_2"].locked.rev[:7]' flake.lock) || exit 1
+    prev=$(jq '.nodes["home-manager"].locked.rev[:7]' flake.lock) || exit 1
     nix flake update home-manager || exit 1
-    final=$(jq '.nodes.["home-manager_2"].locked.rev[:7]' flake.lock) || exit 1
+    final=$(jq '.nodes.["home-manager"].locked.rev[:7]' flake.lock) || exit 1
 
     git add flake.lock || exit 1
     git commit -m "chore: updated home-manager revision ($prev -> $final)" || exit 1

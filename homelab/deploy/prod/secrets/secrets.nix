@@ -11,7 +11,10 @@ let
   nixosNodesNames = builtins.attrNames (libHomelab.filterNonNixosNodes nodes);
 
   publicKeyPerNode = builtins.listToAttrs (
-    map (nodeName: { name = nodeName; value = (builtins.readFile (./.. + "/keys" + "/${nodeName}.pub")); }) nixosNodesNames
+    map (nodeName: {
+      name = nodeName;
+      value = (builtins.readFile (./.. + "/keys" + "/${nodeName}.pub"));
+    }) nixosNodesNames
   );
 
   publicKeyForRole = role: publicKeyPerNode."${(libHomelab.nodeFromRole role inventory).name}";
@@ -19,5 +22,4 @@ in
 {
   "grafana.age".publicKeys = admins ++ [ (publicKeyForRole roles.monitoring) ];
   "cloudflare-dns.age".publicKeys = admins ++ [ (publicKeyForRole roles.proxy) ];
-  "nextcloud.age".publicKeys = admins ++ [ (publicKeyForRole roles.nextcloud) ];
 }
