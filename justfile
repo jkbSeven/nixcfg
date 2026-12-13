@@ -101,7 +101,7 @@ update-homelab:
 
     prev=$(jq '.nodes.nixpkgs.locked.rev[:7]' flake.lock) || exit 1
 
-    nix flake update "$nixpkgs_type" || exit 1
+    nix flake update "nixpkgs" || exit 1
 
     final=$(jq '.nodes.nixpkgs.locked.rev[:7]' flake.lock) || exit 1
 
