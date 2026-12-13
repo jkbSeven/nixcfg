@@ -106,6 +106,9 @@ update-homelab:
         nix flake update "$dep_name" || exit 1
         final=$(jq ".nodes.${dep_name}.locked.rev[:7]" flake.lock) || exit 1
 
+        # return if no changes
+        [ -z "$(git status --porcelain)" ] && return
+
         git add flake.lock || exit 1
         git commit -m "chore: updated ${dep_name} revision (${prev} -> ${final})" || exit 1
     }
