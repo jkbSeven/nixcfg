@@ -90,25 +90,44 @@ switch config=default_switch_config:
     fi
     sudo nixos-rebuild switch --flake .#{{ config }}
 
-# update nixpkgs or nixpkgs-unstable
-[arg('stable', long, value="1")]
-[arg('unstable', long, value="1")]
-update-nixpkgs stable="0" unstable="0":
+# update nixpkgs lock for homelab nodes
+[group('homelab')]
+update-homelab:
     #!/bin/sh
 
-    if [ $(( {{ stable }} ^ {{ unstable }} )) -eq 0 ]; then
-        printf 'You either tried to update both stable and unstable packages or forgot to select which nixpkgs to update\n'
-        exit 1
-    fi
+    branch_name="chore/update-homelab-nixpkgs-revision-$(date +%s)"
+    git checkout -b "$branch_name" || exit 1
+    trap '[ $? -ne 0 ] && git checkout main && git branch -D $branch_name' EXIT
 
-    nixpkgs_type="nixpkgs"
-    if [ {{ unstable }} -eq 1 ]; then
-        nixpkgs_type="nixpkgs-unstable"
-    fi
+    prev=$(jq '.nodes.nixpkgs.locked.rev[:7]' flake.lock) || exit 1
 
-    git checkout -b "chore/update-${nixpkgs_type}-revision-$(date +%s)" || exit 1
     nix flake update "$nixpkgs_type" || exit 1
-    git add flake.lock || exit 1
-    git commit -m "chore: updated $nixpkgs_type revision" || exit 1
 
-    printf '\nSuccessfully updated %s revision\n' "$nixpkgs_type"
+    final=$(jq '.nodes.nixpkgs.locked.rev[:7]' flake.lock) || exit 1
+
+    git add flake.lock || exit 1
+    git commit -m "chore: updated nixpkgs revision ($prev -> $final)" || exit 1
+
+# update nixpkgs-unstable and home-manager locks
+update-pc:
+    #!/bin/sh
+
+    branch_name="chore/update-pc-flake-lock-revisions-$(date +%s)"
+    git checkout -b "$branch_name" || exit 1
+    trap '[ $? -ne 0 ] && git checkout main && git branch -D $branch_name' EXIT
+
+    # nixpkgs
+    prev=$(jq '.nodes["nixpkgs-unstable"].locked.rev[:7]' flake.lock) || exit 1
+    nix flake update nixpkgs-unstable || exit 1
+    final=$(jq '.nodes["nixpkgs-unstable"].locked.rev[:7]' flake.lock) || exit 1
+
+    git add flake.lock || exit 1
+    git commit -m "chore: updated nixpkgs-unstable revision ($prev -> $final)" || exit 1
+
+    # home-manager
+    prev=$(jq '.nodes["home-manager_2"].locked.rev[:7]' flake.lock) || exit 1
+    nix flake update home-manager || exit 1
+    final=$(jq '.nodes.["home-manager_2"].locked.rev[:7]' flake.lock) || exit 1
+
+    git add flake.lock || exit 1
+    git commit -m "chore: updated home-manager revision ($prev -> $final)" || exit 1
