@@ -11,7 +11,7 @@
     };
 
     colmena = {
-      url = "github:zhaofengli/colmena/stable";
+      url = "github:nix-community/colmena";
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
@@ -131,7 +131,7 @@
       devShells = forAllSystems (
         system:
         let
-          pkgs = import nixpkgs-unstable { inherit system; };
+          pkgs = import nixpkgs { inherit system; };
         in
         rec {
           default = deploy;
